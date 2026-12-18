@@ -1,12 +1,9 @@
-openai
-pyttsx3
 SpeechRecognition
 pyaudio
 gTTS
-playsound
+playsound==1.2.2
 groq
 python-dotenv
 pyautogui
 Flask
-
-
+pytz
