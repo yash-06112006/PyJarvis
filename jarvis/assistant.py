@@ -4,7 +4,7 @@ import os
 from playsound import playsound
 
 from jarvis.ai import chat_with_groq
-from jarvis.commands import open_app
+from jarvis.commands import run_command
 from jarvis.config import PASSCODE, STARTUP_SOUND, WAKE_WORD
 from jarvis.gui import start_chat_gui
 from jarvis.speech import listen, speak
@@ -44,7 +44,7 @@ def run_jarvis():
                 start_chat_gui()
                 continue
 
-            elif open_app(command):
+            elif run_command(command):
                 continue
 
             elif command:

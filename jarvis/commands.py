@@ -1,4 +1,9 @@
-"""Commands: everything Jarvis can do on the computer (open apps, search, time...)."""
+"""Commands: everything Jarvis can do on the computer.
+
+Every skill is a small function marked with @command(...). The words inside
+the brackets are the phrases that trigger it. To add a new skill, write a new
+function with @command and nothing else needs to change.
+"""
 import os
 import subprocess
 import webbrowser
@@ -10,88 +15,116 @@ import pytz
 from jarvis.config import SCREENSHOT_DIR, TIMEZONE
 from jarvis.speech import listen, speak
 
+# The registry: a list of (trigger phrases, function). Order matters, the first match wins.
+COMMANDS = []
 
-def tell_time():
+
+def command(*phrases):
+    """Decorator that registers a function for the given trigger phrases."""
+    def decorator(func):
+        COMMANDS.append((phrases, func))
+        return func
+    return decorator
+
+
+def run_command(text):
+    """Run the first skill whose phrase appears in text. Returns True if one ran."""
+    for phrases, func in COMMANDS:
+        if any(phrase in text for phrase in phrases):
+            func(text)
+            return True
+    return False
+
+
+# ---------- Opening apps ----------
+
+def _launch_whatsapp():
+    os.system("start shell:AppsFolder\\5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App")
+
+
+def _launcher(path):
+    return lambda: subprocess.Popen(path)
+
+
+# name: (spoken aliases, function that opens it)
+APPS = {
+    "WhatsApp": (["whatsapp", "whats app", "angry birds"], _launch_whatsapp),
+    "Chrome": (["chrome"], _launcher(r"C:\Program Files\Google\Chrome\Application\chrome.exe")),
+    "Notepad": (["notepad", "note pad"], _launcher("notepad.exe")),
+    "Calculator": (["calculator"], _launcher("calc.exe")),
+    "File Explorer": (["file explorer", "explorer"], _launcher("explorer.exe")),
+    "Command Prompt": (["command prompt"], _launcher("cmd.exe")),
+}
+
+
+def _register_app(name, aliases, launch):
+    @command(*aliases)
+    def open_this_app(text):
+        try:
+            launch()
+            speak(f"Opening {name}")
+        except Exception as e:
+            speak(f"Sorry, I couldn't open {name}.")
+            print(f"Error opening {name}: {e}")
+
+
+for _name, (_aliases, _launch) in APPS.items():
+    _register_app(_name, _aliases, _launch)
+
+
+# ---------- Web searches ----------
+
+@command("youtube")
+def youtube(text):
+    speak("What do you want to watch on YouTube?")
+    query = listen()
+    if query:
+        webbrowser.open(f"https://www.youtube.com/results?search_query={query.replace(' ', '+')}")
+        speak(f"Searching YouTube for {query}")
+    else:
+        webbrowser.open("https://www.youtube.com")
+        speak("Opening YouTube")
+
+
+@command("google")
+def google(text):
+    speak("What should I search on Google?")
+    query = listen()
+    if not query:
+        webbrowser.open("https://www.google.com")
+        speak("Opening Google")
+    elif "wikipedia" in query:
+        topic = query.replace("wikipedia", "").strip()
+        webbrowser.open(f"https://en.wikipedia.org/wiki/{topic.replace(' ', '_')}")
+        speak(f"Opening Wikipedia page for {topic}")
+    else:
+        webbrowser.open(f"https://www.google.com/search?q={query.replace(' ', '+')}")
+        speak(f"Searching Google for {query}")
+
+
+# ---------- Utilities ----------
+
+@command("screenshot")
+def screenshot(text):
+    now = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    os.makedirs(SCREENSHOT_DIR, exist_ok=True)
+    filepath = os.path.join(SCREENSHOT_DIR, f"screenshot_{now}.png")
+    pyautogui.screenshot(filepath)
+    speak(f"Screenshot taken and saved as {filepath}")
+
+
+@command("time")
+def tell_time(text):
     now = datetime.now(pytz.timezone(TIMEZONE))
     speak(f"The current time is {now.strftime('%I:%M %p')}")
 
 
-def tell_date():
+@command("date")
+def tell_date(text):
     now = datetime.now(pytz.timezone(TIMEZONE))
     speak(f"Today's date is {now.strftime('%B %d, %Y')}")
 
 
-def open_app(command):
-    apps = {
-        "chrome": r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        "notepad": "notepad.exe",
-        "calculator": "calc.exe",
-        "file explorer": "explorer.exe",
-        "command prompt": "cmd.exe",
-    }
-
-    if any(name in command for name in ["whatsapp", "whats app", "angry birds"]):
-        try:
-            os.system("start shell:AppsFolder\\5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App")
-            speak("Opening WhatsApp")
-        except Exception as e:
-            speak(f"Sorry, I couldn't open WhatsApp. Error: {str(e)}")
-        return True
-
-    for key in apps:
-        if key in command:
-            try:
-                subprocess.Popen(apps[key])
-                speak(f"Opening {key}")
-                return True
-            except Exception as e:
-                speak(f"Sorry, I couldn't open {key}. Error: {str(e)}")
-                return True
-
-    if "youtube" in command:
-        speak("What do you want to watch on YouTube?")
-        query = listen()
-        if query:
-            url = f"https://www.youtube.com/results?search_query={query.replace(' ', '+')}"
-            webbrowser.open(url)
-            speak(f"Searching YouTube for {query}")
-        else:
-            webbrowser.open("https://www.youtube.com")
-            speak("Opening YouTube")
-        return True
-
-    if "google" in command:
-        speak("What should I search on Google?")
-        query = listen()
-        if query:
-            if "wikipedia" in query:
-                topic = query.replace("wikipedia", "").strip()
-                url = f"https://en.wikipedia.org/wiki/{topic.replace(' ', '_')}"
-                webbrowser.open(url)
-                speak(f"Opening Wikipedia page for {topic}")
-            else:
-                url = f"https://www.google.com/search?q={query.replace(' ', '+')}"
-                webbrowser.open(url)
-                speak(f"Searching Google for {query}")
-        else:
-            webbrowser.open("https://www.google.com")
-            speak("Opening Google")
-        return True
-
-    if "screenshot" in command:
-        now = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-        os.makedirs(SCREENSHOT_DIR, exist_ok=True)
-        filepath = os.path.join(SCREENSHOT_DIR, f"screenshot_{now}.png")
-        pyautogui.screenshot(filepath)
-        speak(f"Screenshot taken and saved as {filepath}")
-        return True
-
-    if "time" in command:
-        tell_time()
-        return True
-
-    if "date" in command:
-        tell_date()
-        return True
-
-    return False
+@command("who are you", "your name")
+def introduce(text):
+    speak("I am PyJarvis, your Python personal assistant.")
