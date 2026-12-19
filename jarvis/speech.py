@@ -1,27 +1,156 @@
-"""Speech: Jarvis speaks (text to speech) and listens (speech to text)."""
+"""Speech: Jarvis speaks (text to speech) and listens (speech to text).
+
+Answers are read aloud in short pieces, so speech starts quickly and can be
+stopped at any time with stop_speaking().
+"""
+import ctypes
 import os
 import queue
+import re
+import sys
+import tempfile
+import threading
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import speech_recognition as sr
 from gtts import gTTS
 from playsound import playsound
 
+IS_WINDOWS = sys.platform == "win32"
+ALIAS = "jarvis_audio"
+MAX_CHUNK = 250  # characters read per piece
+
 # Everything Jarvis says is also put here, so the chat window can show it.
 messages = queue.Queue()
 
+_audio_lock = threading.Lock()                # only one voice at a time
+_executor = ThreadPoolExecutor(max_workers=1)  # makes the next piece while one is playing
+_stop_counter = 0                             # every stop_speaking() call increases it
+
+
+def stop_speaking():
+    """Stop the current speech and cancel everything waiting to be spoken."""
+    global _stop_counter
+    _stop_counter += 1
+
+
+# ---------- Preparing the text ----------
+
+def _clean_for_speech(text):
+    text = re.sub(r"[*#`_~|]+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _split_text(text, max_len=MAX_CHUNK):
+    """Cut the text into pieces of whole sentences, each at most max_len characters."""
+    chunks, current = [], ""
+    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
+        if current and len(current) + 1 + len(sentence) > max_len:
+            chunks.append(current)
+            current = sentence
+        else:
+            current = f"{current} {sentence}".strip()
+        while len(current) > max_len:  # one very long sentence: cut at a space
+            cut = current.rfind(" ", 0, max_len)
+            cut = cut if cut > 0 else max_len
+            chunks.append(current[:cut])
+            current = current[cut:].strip()
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+# ---------- Making and playing audio ----------
+
+def _make_audio(chunk):
+    filename = os.path.join(tempfile.gettempdir(), f"pyjarvis_{uuid.uuid4()}.mp3")
+    gTTS(text=chunk, lang="en", slow=False).save(filename)
+    return filename
+
+
+def _remove(path):
+    try:
+        if path and os.path.exists(path):
+            os.remove(path)
+    except OSError:
+        pass
+
+
+def _remove_result(future):
+    try:
+        _remove(future.result())
+    except Exception:
+        pass
+
+
+def _mci(command):
+    """Send a command to the built-in Windows media player. Returns (error, answer)."""
+    buffer = ctypes.create_unicode_buffer(256)
+    error = ctypes.windll.winmm.mciSendStringW(command, buffer, 255, 0)
+    return error, buffer.value
+
+
+def _play_file(path, ticket):
+    """Play an mp3 file. On Windows it stops early when stop_speaking() is called."""
+    if not IS_WINDOWS:
+        playsound(path)
+        return
+    opened = False
+    for open_command in (
+        f'open "{path}" type mpegvideo alias {ALIAS}',
+        f'open "{path}" alias {ALIAS}',
+    ):
+        if _mci(open_command)[0] == 0:
+            opened = True
+            break
+    if not opened:
+        playsound(path)  # fallback: still speaks, but cannot be stopped midway
+        return
+    try:
+        _mci(f"play {ALIAS}")
+        time.sleep(0.05)
+        while _stop_counter == ticket and _mci(f"status {ALIAS} mode")[1] == "playing":
+            time.sleep(0.1)
+    finally:
+        _mci(f"stop {ALIAS}")
+        _mci(f"close {ALIAS}")
+
+
+def _read_aloud(chunks, ticket):
+    if not chunks or ticket != _stop_counter:
+        return
+    futures = [None] * len(chunks)
+    futures[0] = _executor.submit(_make_audio, chunks[0])
+    for i in range(len(chunks)):
+        if i + 1 < len(chunks):
+            futures[i + 1] = _executor.submit(_make_audio, chunks[i + 1])
+        path = None
+        try:
+            path = futures[i].result()
+            if ticket == _stop_counter:
+                _play_file(path, ticket)
+        except Exception as e:
+            print(f"Speech error: {e}")
+        finally:
+            _remove(path)
+        if ticket != _stop_counter:
+            for later in futures[i + 1:]:
+                if later:
+                    later.add_done_callback(_remove_result)
+            return
+
+
+# ---------- Public functions ----------
 
 def speak(text):
     print(f"🤖 Jarvis: {text}")
     messages.put(text)
-    try:
-        tts = gTTS(text=text, lang="en", slow=False)
-        filename = f"temp_{uuid.uuid4()}.mp3"
-        tts.save(filename)
-        playsound(filename)
-        os.remove(filename)
-    except Exception as e:
-        print(f"Speech error: {e}")
+    ticket = _stop_counter
+    chunks = _split_text(_clean_for_speech(text))
+    with _audio_lock:
+        _read_aloud(chunks, ticket)
 
 
 def listen():

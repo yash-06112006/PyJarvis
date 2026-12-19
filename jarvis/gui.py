@@ -5,7 +5,9 @@ from tkinter import scrolledtext
 
 from jarvis.ai import chat_with_groq
 from jarvis.commands import run_command
-from jarvis.speech import messages, speak
+from jarvis.speech import messages, speak, stop_speaking
+
+STOP_WORDS = {"stop", "quiet", "enough", "stop talking", "stop speaking"}
 
 
 def start_chat_gui():
@@ -27,10 +29,14 @@ def start_chat_gui():
 
     def send(event=None):
         user_msg = input_box.get().strip()
-        if user_msg:
-            show("You", user_msg)
-            input_box.delete(0, tk.END)
-            threading.Thread(target=handle_message, args=(user_msg,), daemon=True).start()
+        if not user_msg:
+            return
+        input_box.delete(0, tk.END)
+        if user_msg.lower() in STOP_WORDS:
+            stop_speaking()
+            return
+        show("You", user_msg)
+        threading.Thread(target=handle_message, args=(user_msg,), daemon=True).start()
 
     gui = tk.Tk()
     gui.title("Jarvis Chat")
@@ -43,8 +49,12 @@ def start_chat_gui():
     input_box.pack(fill=tk.X, padx=10, pady=5)
     input_box.bind("<Return>", send)
 
-    send_button = tk.Button(gui, text="Send", command=send)
-    send_button.pack(pady=5)
+    buttons = tk.Frame(gui)
+    buttons.pack(pady=5)
+    tk.Button(buttons, text="Send", width=10, command=send).pack(side=tk.LEFT, padx=5)
+    tk.Button(buttons, text="Stop speaking", width=14, command=stop_speaking).pack(side=tk.LEFT, padx=5)
+
+    gui.bind("<Escape>", lambda event: stop_speaking())
 
     chat_area.config(state="disabled")
     input_box.focus_set()

@@ -34,7 +34,7 @@ def run_jarvis():
         if WAKE_WORD in command:
             command = command.replace(WAKE_WORD, "").strip()
 
-            if command.startswith(("stop", "exit", "shutdown")):
+            if command in ("stop", "stop jarvis") or command.startswith(("exit", "shutdown", "goodbye")):
                 speak("Shutting down. Goodbye!")
                 break
 

@@ -15,7 +15,7 @@ import pytz
 
 from jarvis import database as db
 from jarvis.config import SCREENSHOT_DIR, TIMEZONE
-from jarvis.speech import listen, speak
+from jarvis.speech import listen, speak, stop_speaking
 
 # The registry: lists of (trigger phrases, function). The first match wins.
 # Skills marked priority=True are checked before all the others.
@@ -137,6 +137,11 @@ def tell_date(text):
 @command("who are you", "your name")
 def introduce(text):
     speak("I am PyJarvis, your Python personal assistant.")
+
+
+@command("stop talking", "stop speaking", "be quiet", "shut up")
+def stop_talking(text):
+    stop_speaking()
 
 
 @command("open chat", "chat window")
