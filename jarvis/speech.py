@@ -18,6 +18,8 @@ import speech_recognition as sr
 from gtts import gTTS
 from playsound import playsound
 
+from jarvis import settings
+
 IS_WINDOWS = sys.platform == "win32"
 ALIAS = "jarvis_audio"
 MAX_CHUNK = 250  # characters read per piece
@@ -66,7 +68,12 @@ def _split_text(text, max_len=MAX_CHUNK):
 
 def _make_audio(chunk):
     filename = os.path.join(tempfile.gettempdir(), f"pyjarvis_{uuid.uuid4()}.mp3")
-    gTTS(text=chunk, lang="en", slow=False).save(filename)
+    gTTS(
+        text=chunk,
+        lang="en",
+        tld=settings.get("voice_accent"),
+        slow=settings.get("speak_slowly"),
+    ).save(filename)
     return filename
 
 
@@ -147,6 +154,8 @@ def _read_aloud(chunks, ticket):
 def speak(text):
     print(f"🤖 Jarvis: {text}")
     messages.put(text)
+    if not settings.get("speak_replies"):
+        return  # muted: the text still appears in the chat window
     ticket = _stop_counter
     chunks = _split_text(_clean_for_speech(text))
     with _audio_lock:

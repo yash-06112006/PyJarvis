@@ -1,0 +1,10 @@
+{
+  "assistant_name": "Jarvis",
+  "wake_word": "jarvis",
+  "default_city": "Jaipur",
+  "voice_accent": "co.in",
+  "speak_slowly": false,
+  "speak_replies": true,
+  "history_limit": 10,
+  "news_count": 5
+}

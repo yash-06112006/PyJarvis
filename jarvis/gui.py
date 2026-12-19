@@ -3,6 +3,7 @@ import threading
 import tkinter as tk
 from tkinter import scrolledtext
 
+from jarvis import settings
 from jarvis.ai import chat_with_groq
 from jarvis.commands import run_command
 from jarvis.speech import messages, speak, stop_speaking
@@ -39,7 +40,7 @@ def start_chat_gui():
         threading.Thread(target=handle_message, args=(user_msg,), daemon=True).start()
 
     gui = tk.Tk()
-    gui.title("Jarvis Chat")
+    gui.title(f"{settings.get('assistant_name')} Chat")
     gui.geometry("500x600")
 
     chat_area = scrolledtext.ScrolledText(gui, wrap=tk.WORD)

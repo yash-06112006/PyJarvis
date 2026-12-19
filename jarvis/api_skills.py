@@ -9,8 +9,8 @@ import xml.etree.ElementTree as ET
 
 import requests
 
+from jarvis import settings
 from jarvis.commands import command
-from jarvis.config import DEFAULT_CITY
 from jarvis.speech import speak
 
 TIMEOUT = 8  # seconds to wait for a web service
@@ -84,11 +84,11 @@ WEATHER_TRAILING = {"today", "now", "tomorrow", "tonight", "please", "right", "c
 def _city_from(text):
     match = re.search(r"\b(?:in|at|of|for)\s+(.+)$", text, re.IGNORECASE)
     if not match:
-        return DEFAULT_CITY
+        return settings.get("default_city")
     words = match.group(1).replace("?", "").split()
     while words and words[-1].lower() in WEATHER_TRAILING:
         words.pop()
-    return " ".join(words) or DEFAULT_CITY
+    return " ".join(words) or settings.get("default_city")
 
 
 @command("weather", "temperature", priority=True)
@@ -136,7 +136,7 @@ def news(text):
         items = ET.fromstring(response.content).findall("./channel/item")
     except ET.ParseError:
         raise ApiError("I got an answer I couldn't read.") from None
-    titles = [item.findtext("title", "").rsplit(" - ", 1)[0].strip() for item in items[:5]]
+    titles = [item.findtext("title", "").rsplit(" - ", 1)[0].strip() for item in items[:settings.get("news_count")]]
     titles = [title for title in titles if title]
     if not titles:
         speak("I couldn't find any headlines right now.")

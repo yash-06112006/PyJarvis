@@ -14,6 +14,7 @@ import pyautogui
 import pytz
 
 from jarvis import database as db
+from jarvis import settings
 from jarvis.config import SCREENSHOT_DIR, TIMEZONE
 from jarvis.speech import listen, speak, stop_speaking
 
@@ -136,7 +137,7 @@ def tell_date(text):
 
 @command("who are you", "your name")
 def introduce(text):
-    speak("I am PyJarvis, your Python personal assistant.")
+    speak(f"I am {settings.get('assistant_name')}, your Python personal assistant.")
 
 
 @command("stop talking", "stop speaking", "be quiet", "shut up")
@@ -160,3 +161,4 @@ def forget_conversation(text):
 from jarvis import notes_skills  # noqa: E402,F401
 from jarvis import reminder_skills  # noqa: E402,F401
 from jarvis import api_skills  # noqa: E402,F401
+from jarvis import settings_skills  # noqa: E402,F401
