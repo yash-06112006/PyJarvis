@@ -8,7 +8,8 @@ from jarvis.notes_skills import _find_number
 from jarvis.speech import listen, speak
 from jarvis.timeparse import find_time
 
-ADD_REMINDER = ["remind me", "set a reminder", "set reminder", "add a reminder", "add reminder"]
+ADD_REMINDER = ["remind me", "set a reminder", "set reminder", "add a reminder", "add reminder",
+                "set a remainder", "set remainder", "add a remainder", "add remainder"]  # "remainder" = common mishearing
 TIMER = ["set a timer", "set timer", "start a timer", "start timer", "timer for"]
 SHOW_REMINDERS = ["show my reminders", "show reminders", "list reminders", "what are my reminders", "my reminders"]
 DELETE_REMINDER = ["delete reminder", "cancel reminder", "remove reminder"]
@@ -40,13 +41,7 @@ def add_reminder(text):
     if when is None:
         speak(f"I couldn't understand the time. {HELP}")
         return
-    message = _clean_message(rest)
-    if not message:
-        speak("What should I remind you about?")
-        message = listen()
-    if not message:
-        speak("I didn't catch that. Please try again.")
-        return
+    message = _clean_message(rest) or "this is the reminder you asked for"
     reminder_id = db.add_reminder(message, when)
     speak(f"Okay, reminder {reminder_id} is set for {describe(when)}: {message}.")
 
