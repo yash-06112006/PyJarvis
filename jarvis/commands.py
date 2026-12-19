@@ -13,6 +13,7 @@ from datetime import datetime
 import pyautogui
 import pytz
 
+from jarvis import database as db
 from jarvis.config import SCREENSHOT_DIR, TIMEZONE
 from jarvis.speech import listen, speak
 
@@ -141,6 +142,13 @@ def introduce(text):
 @command("open chat", "chat window")
 def chat_window(text):
     speak("The chat window is already open.")
+
+
+@command("forget our conversation", "forget this conversation", "clear chat history",
+         "clear history", "new conversation")
+def forget_conversation(text):
+    removed = db.clear_chat_history()
+    speak("Okay, I have cleared our conversation." if removed else "There was nothing to clear.")
 
 
 # Load the other skill files so they register themselves (keep these last).

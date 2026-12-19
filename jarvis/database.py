@@ -53,6 +53,12 @@ def init_db():
                 remind_at TEXT NOT NULL,
                 done INTEGER NOT NULL DEFAULT 0
             );
+            CREATE TABLE IF NOT EXISTS chat_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
             """
         )
 
@@ -150,3 +156,38 @@ def delete_reminder(reminder_id):
     with connect() as conn:
         cur = conn.execute("DELETE FROM reminders WHERE id = ?", (reminder_id,))
         return cur.rowcount > 0
+
+    
+
+# ---------- Chat history (conversation memory) ----------
+
+KEEP_MESSAGES = 200  # older messages are deleted so the table never grows forever
+
+
+def add_chat_message(role, content):
+    """role is "user" or "assistant"."""
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO chat_history (role, content, created_at) VALUES (?, ?, ?)",
+            (role, content, now().strftime(TIME_FORMAT)),
+        )
+        conn.execute(
+            "DELETE FROM chat_history WHERE id NOT IN "
+            "(SELECT id FROM chat_history ORDER BY id DESC LIMIT ?)",
+            (KEEP_MESSAGES,),
+        )
+
+
+def get_recent_chat(limit=10):
+    """The last few messages, oldest first, ready to send to the AI."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT role, content FROM chat_history ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [{"role": row["role"], "content": row["content"]} for row in reversed(rows)]
+
+
+def clear_chat_history():
+    """Delete the whole conversation. Returns how many messages were removed."""
+    with connect() as conn:
+        return conn.execute("DELETE FROM chat_history").rowcount
