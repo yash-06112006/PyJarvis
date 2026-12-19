@@ -143,5 +143,6 @@ def chat_window(text):
     speak("The chat window is already open.")
 
 
-# Load the notes and to-do skills so they register themselves (keep this last).
+# Load the other skill files so they register themselves (keep these last).
 from jarvis import notes_skills  # noqa: E402,F401
+from jarvis import reminder_skills  # noqa: E402,F401
