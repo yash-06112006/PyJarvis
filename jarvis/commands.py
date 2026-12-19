@@ -146,3 +146,4 @@ def chat_window(text):
 # Load the other skill files so they register themselves (keep these last).
 from jarvis import notes_skills  # noqa: E402,F401
 from jarvis import reminder_skills  # noqa: E402,F401
+from jarvis import api_skills  # noqa: E402,F401

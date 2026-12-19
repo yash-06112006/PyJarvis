@@ -11,6 +11,7 @@ env_vars = dotenv_values(BASE_DIR / ".env")
 GROQ_API_KEY = env_vars.get("GroqAPIKey")
 GROQ_MODEL = env_vars.get("GroqModel", "openai/gpt-oss-20b")
 PASSCODE = env_vars.get("JARVIS_PASSCODE")
+DEFAULT_CITY = env_vars.get("DefaultCity", "Jaipur")
 
 WAKE_WORD = "jarvis"
 TIMEZONE = "Asia/Kolkata"

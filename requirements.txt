@@ -7,3 +7,4 @@ python-dotenv
 pyautogui
 Flask
 pytz
+requests
