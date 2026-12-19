@@ -4,6 +4,7 @@ Answers are read aloud in short pieces, so speech starts quickly and can be
 stopped at any time with stop_speaking().
 """
 import ctypes
+import logging
 import os
 import queue
 import re
@@ -20,9 +21,14 @@ from playsound import playsound
 
 from jarvis import settings
 
+log = logging.getLogger(__name__)
+
 IS_WINDOWS = sys.platform == "win32"
 ALIAS = "jarvis_audio"
 MAX_CHUNK = 250  # characters read per piece
+
+class MicrophoneError(Exception):
+    """The microphone is missing or cannot be used."""
 
 # Everything Jarvis says is also put here, so the chat window can show it.
 messages = queue.Queue()
@@ -138,8 +144,8 @@ def _read_aloud(chunks, ticket):
             path = futures[i].result()
             if ticket == _stop_counter:
                 _play_file(path, ticket)
-        except Exception as e:
-            print(f"Speech error: {e}")
+        except Exception:
+            log.exception("Could not speak a piece of text")
         finally:
             _remove(path)
         if ticket != _stop_counter:
@@ -164,16 +170,20 @@ def speak(text):
 
 def listen():
     r = sr.Recognizer()
-    with sr.Microphone() as source:
-        print("🎙️ Listening for wake word...")
-        r.adjust_for_ambient_noise(source)
-        audio = r.listen(source)
+    try:
+        with sr.Microphone() as source:
+            print("🎙️ Listening for wake word...")
+            r.adjust_for_ambient_noise(source)
+            audio = r.listen(source)
+    except (OSError, AttributeError) as error:
+        raise MicrophoneError(str(error)) from error
     try:
         command = r.recognize_google(audio, language="en-IN")
         print(f"🗣️ Heard: {command}")
         return command.lower()
     except sr.UnknownValueError:
         return ""
-    except sr.RequestError:
+    except sr.RequestError as error:
+        log.warning("Speech recognition service problem: %s", error)
         speak("Network error.")
         return ""

@@ -4,6 +4,7 @@ Every skill is a small function marked with @command(...). The words inside
 the brackets are the phrases that trigger it. To add a new skill, write a new
 function with @command and nothing else needs to change.
 """
+import logging
 import os
 import re
 import subprocess
@@ -16,7 +17,9 @@ import pytz
 from jarvis import database as db
 from jarvis import settings
 from jarvis.config import SCREENSHOT_DIR, TIMEZONE
-from jarvis.speech import listen, speak, stop_speaking
+from jarvis.speech import MicrophoneError, listen, speak, stop_speaking
+
+log = logging.getLogger(__name__)
 
 # The registry: lists of (trigger phrases, function). The first match wins.
 # Skills marked priority=True are checked before all the others.
@@ -41,8 +44,17 @@ def run_command(text):
     """Run the first skill whose phrase appears in text. Returns True if one ran."""
     for phrases, func in PRIORITY_COMMANDS + COMMANDS:
         if any(_matches(phrase, text) for phrase in phrases):
-            func(text)
+            log.info("Running skill: %s", func.__name__)
+            try:
+                func(text)
+            except MicrophoneError:
+                log.warning("Skill %s needs the microphone, which is not available", func.__name__)
+                speak("I can't use the microphone right now.")
+            except Exception:
+                log.exception("Skill %s failed", func.__name__)
+                speak("Sorry, something went wrong with that command. The details are in the log file.")
             return True
+    log.info("No skill matched, so the text goes to the AI")
     return False
 
 
@@ -73,10 +85,11 @@ def _register_app(name, aliases, launch):
         try:
             launch()
             speak(f"Opening {name}")
-        except Exception as e:
+        except Exception:
+            log.exception("Could not open %s", name)
             speak(f"Sorry, I couldn't open {name}.")
-            print(f"Error opening {name}: {e}")
 
+    open_this_app.__name__ = "open_" + name.lower().replace(" ", "_")
 
 for _name, (_aliases, _launch) in APPS.items():
     _register_app(_name, _aliases, _launch)

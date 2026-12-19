@@ -4,6 +4,7 @@ None of these need an API key. Every web call has a timeout, and every
 failure is turned into a short spoken message instead of a crash.
 """
 import functools
+import logging
 import re
 import xml.etree.ElementTree as ET
 
@@ -12,6 +13,8 @@ import requests
 from jarvis import settings
 from jarvis.commands import command
 from jarvis.speech import speak
+
+log = logging.getLogger(__name__)
 
 TIMEOUT = 8  # seconds to wait for a web service
 HEADERS = {"User-Agent": "PyJarvis/1.0 (student project)"}
@@ -50,6 +53,7 @@ def api_skill(func):
         try:
             func(text)
         except ApiError as error:
+            log.warning("%s: %s", func.__name__, error)
             speak(str(error))
     return wrapper
 

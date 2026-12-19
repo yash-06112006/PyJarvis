@@ -1,4 +1,5 @@
 """Chat window built with Tkinter."""
+import logging
 import threading
 import tkinter as tk
 from tkinter import scrolledtext
@@ -7,6 +8,8 @@ from jarvis import settings
 from jarvis.ai import chat_with_groq
 from jarvis.commands import run_command
 from jarvis.speech import messages, speak, stop_speaking
+
+log = logging.getLogger(__name__)
 
 STOP_WORDS = {"stop", "quiet", "enough", "stop talking", "stop speaking"}
 
@@ -25,8 +28,12 @@ def start_chat_gui():
         gui.after(200, poll_messages)
 
     def handle_message(user_msg):
-        if not run_command(user_msg):
-            speak(chat_with_groq(user_msg))
+        try:
+            if not run_command(user_msg):
+                speak(chat_with_groq(user_msg))
+        except Exception:
+            log.exception("Error while handling a typed message")
+            speak("Sorry, something went wrong. The details are in the log file.")
 
     def send(event=None):
         user_msg = input_box.get().strip()
@@ -40,6 +47,7 @@ def start_chat_gui():
         threading.Thread(target=handle_message, args=(user_msg,), daemon=True).start()
 
     gui = tk.Tk()
+    gui.report_callback_exception = lambda *error: log.error("Chat window error", exc_info=error)
     gui.title(f"{settings.get('assistant_name')} Chat")
     gui.geometry("500x600")
 
