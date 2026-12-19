@@ -1,14 +1,19 @@
 """Speech: Jarvis speaks (text to speech) and listens (speech to text)."""
 import os
+import queue
 import uuid
 
 import speech_recognition as sr
 from gtts import gTTS
 from playsound import playsound
 
+# Everything Jarvis says is also put here, so the chat window can show it.
+messages = queue.Queue()
+
 
 def speak(text):
     print(f"🤖 Jarvis: {text}")
+    messages.put(text)
     try:
         tts = gTTS(text=text, lang="en", slow=False)
         filename = f"temp_{uuid.uuid4()}.mp3"

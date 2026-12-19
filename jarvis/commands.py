@@ -5,6 +5,7 @@ the brackets are the phrases that trigger it. To add a new skill, write a new
 function with @command and nothing else needs to change.
 """
 import os
+import re
 import subprocess
 import webbrowser
 from datetime import datetime
@@ -15,22 +16,29 @@ import pytz
 from jarvis.config import SCREENSHOT_DIR, TIMEZONE
 from jarvis.speech import listen, speak
 
-# The registry: a list of (trigger phrases, function). Order matters, the first match wins.
+# The registry: lists of (trigger phrases, function). The first match wins.
+# Skills marked priority=True are checked before all the others.
+PRIORITY_COMMANDS = []
 COMMANDS = []
 
 
-def command(*phrases):
+def command(*phrases, priority=False):
     """Decorator that registers a function for the given trigger phrases."""
     def decorator(func):
-        COMMANDS.append((phrases, func))
+        (PRIORITY_COMMANDS if priority else COMMANDS).append((phrases, func))
         return func
     return decorator
 
 
+def _matches(phrase, text):
+    """True if the phrase appears in the text as whole words, ignoring case."""
+    return re.search(rf"\b{re.escape(phrase)}\b", text, re.IGNORECASE) is not None
+
+
 def run_command(text):
     """Run the first skill whose phrase appears in text. Returns True if one ran."""
-    for phrases, func in COMMANDS:
-        if any(phrase in text for phrase in phrases):
+    for phrases, func in PRIORITY_COMMANDS + COMMANDS:
+        if any(_matches(phrase, text) for phrase in phrases):
             func(text)
             return True
     return False
@@ -128,3 +136,12 @@ def tell_date(text):
 @command("who are you", "your name")
 def introduce(text):
     speak("I am PyJarvis, your Python personal assistant.")
+
+
+@command("open chat", "chat window")
+def chat_window(text):
+    speak("The chat window is already open.")
+
+
+# Load the notes and to-do skills so they register themselves (keep this last).
+from jarvis import notes_skills  # noqa: E402,F401

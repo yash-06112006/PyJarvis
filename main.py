@@ -3,9 +3,12 @@ import os
 import threading
 
 from jarvis.assistant import run_jarvis
+from jarvis.database import init_db
 from jarvis.gui import start_chat_gui
 
 if __name__ == "__main__":
+    init_db()
+
     jarvis_thread = threading.Thread(target=run_jarvis, daemon=True)
     jarvis_thread.start()
 

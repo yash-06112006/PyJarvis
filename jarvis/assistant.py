@@ -6,7 +6,6 @@ from playsound import playsound
 from jarvis.ai import chat_with_groq
 from jarvis.commands import run_command
 from jarvis.config import PASSCODE, STARTUP_SOUND, WAKE_WORD
-from jarvis.gui import start_chat_gui
 from jarvis.speech import listen, speak
 
 
@@ -35,14 +34,9 @@ def run_jarvis():
         if WAKE_WORD in command:
             command = command.replace(WAKE_WORD, "").strip()
 
-            if any(kw in command for kw in ["stop", "exit", "shutdown"]):
+            if command.startswith(("stop", "exit", "shutdown")):
                 speak("Shutting down. Goodbye!")
                 break
-
-            elif "chat" in command:
-                speak("Opening chat window.")
-                start_chat_gui()
-                continue
 
             elif run_command(command):
                 continue
