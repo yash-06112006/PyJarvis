@@ -22,7 +22,6 @@ if __name__ == "__main__":
     jarvis_thread = threading.Thread(target=run_jarvis, daemon=True)
     jarvis_thread.start()
 
-    start_chat_gui()
-    jarvis_thread.join()
+    start_chat_gui()  # returns when the window is closed
     log.info("PyJarvis is closing")
-    os._exit(0)
+    os._exit(0)  # also ends the voice thread, so the terminal is free again

@@ -7,6 +7,7 @@ from playsound import playsound
 
 from jarvis import settings
 from jarvis.ai import chat_with_groq
+from jarvis.app_control import request_quit
 from jarvis.commands import run_command
 from jarvis.config import PASSCODE, STARTUP_SOUND
 from jarvis.speech import MicrophoneError, listen, speak
@@ -14,6 +15,10 @@ from jarvis.speech import MicrophoneError, listen, speak
 log = logging.getLogger(__name__)
 
 MAX_FAILURES = 5  # errors in a row before voice mode switches itself off
+
+# Saying one of these (after the wake word) closes the whole app
+QUIT_EXACT = ("stop", "stop jarvis", "close", "close jarvis", "quit", "bye")
+QUIT_START = ("exit", "shutdown", "goodbye")
 
 
 def authenticate_passcode(max_attempts=3):
@@ -48,8 +53,9 @@ def _voice_loop():
             if wake_word in command:
                 command = command.replace(wake_word, "").strip()
 
-                if command in ("stop", "stop jarvis") or command.startswith(("exit", "shutdown", "goodbye")):
+                if command in QUIT_EXACT or command.startswith(QUIT_START):
                     speak("Shutting down. Goodbye!")
+                    request_quit()
                     break
 
                 elif run_command(command):

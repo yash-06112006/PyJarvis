@@ -6,12 +6,14 @@ from tkinter import scrolledtext
 
 from jarvis import settings
 from jarvis.ai import chat_with_groq
+from jarvis.app_control import quit_event, request_quit
 from jarvis.commands import run_command
 from jarvis.speech import messages, speak, stop_speaking
 
 log = logging.getLogger(__name__)
 
 STOP_WORDS = {"stop", "quiet", "enough", "stop talking", "stop speaking"}
+QUIT_WORDS = {"close", "exit", "quit", "bye", "goodbye", "shutdown", "stop jarvis"}
 
 
 def start_chat_gui():
@@ -25,7 +27,22 @@ def start_chat_gui():
         """Show everything Jarvis says (typed or voice) in the chat area."""
         while not messages.empty():
             show("Jarvis", messages.get())
+        if quit_event.is_set():
+            gui.destroy()
+            return
         gui.after(200, poll_messages)
+
+    def say_goodbye():
+        stop_speaking()  # cut off anything still being read
+        speaker = threading.Thread(target=speak, args=("Goodbye!",), daemon=True)
+        speaker.start()
+        speaker.join(timeout=5)  # never wait more than 5 seconds
+        request_quit()
+
+    def on_window_close():
+        stop_speaking()
+        request_quit()
+        gui.destroy()
 
     def handle_message(user_msg):
         try:
@@ -44,9 +61,13 @@ def start_chat_gui():
             stop_speaking()
             return
         show("You", user_msg)
+        if user_msg.lower() in QUIT_WORDS:
+            threading.Thread(target=say_goodbye, daemon=True).start()
+            return
         threading.Thread(target=handle_message, args=(user_msg,), daemon=True).start()
 
     gui = tk.Tk()
+    gui.protocol("WM_DELETE_WINDOW", on_window_close)
     gui.report_callback_exception = lambda *error: log.error("Chat window error", exc_info=error)
     gui.title(f"{settings.get('assistant_name')} Chat")
     gui.geometry("500x600")
