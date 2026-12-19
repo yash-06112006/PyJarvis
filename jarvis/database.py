@@ -1,0 +1,152 @@
+"""Database: SQLite storage for notes, to-dos and reminders.
+
+Every function opens its own short connection, so it is safe to call from
+the voice thread, the reminder thread and later from the Flask website.
+"""
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime
+
+import pytz
+
+from jarvis.config import BASE_DIR, TIMEZONE
+
+DB_PATH = BASE_DIR / "pyjarvis.db"
+TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
+
+
+def now():
+    """Current time in the configured timezone, as a plain datetime."""
+    return datetime.now(pytz.timezone(TIMEZONE)).replace(tzinfo=None)
+
+
+@contextmanager
+def connect():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def init_db():
+    """Create the tables if they do not exist yet."""
+    with connect() as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS notes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                text TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS todos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task TEXT NOT NULL,
+                done INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS reminders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                message TEXT NOT NULL,
+                remind_at TEXT NOT NULL,
+                done INTEGER NOT NULL DEFAULT 0
+            );
+            """
+        )
+
+
+# ---------- Notes ----------
+
+def add_note(text):
+    with connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO notes (text, created_at) VALUES (?, ?)",
+            (text, now().strftime(TIME_FORMAT)),
+        )
+        return cur.lastrowid
+
+
+def get_notes():
+    with connect() as conn:
+        rows = conn.execute("SELECT * FROM notes ORDER BY id").fetchall()
+        return [dict(row) for row in rows]
+
+
+def delete_note(note_id):
+    with connect() as conn:
+        cur = conn.execute("DELETE FROM notes WHERE id = ?", (note_id,))
+        return cur.rowcount > 0
+
+
+# ---------- To-dos ----------
+
+def add_todo(task):
+    with connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO todos (task, created_at) VALUES (?, ?)",
+            (task, now().strftime(TIME_FORMAT)),
+        )
+        return cur.lastrowid
+
+
+def get_todos(include_done=False):
+    query = "SELECT * FROM todos" if include_done else "SELECT * FROM todos WHERE done = 0"
+    with connect() as conn:
+        rows = conn.execute(query + " ORDER BY id").fetchall()
+        return [dict(row) for row in rows]
+
+
+def complete_todo(todo_id):
+    with connect() as conn:
+        cur = conn.execute("UPDATE todos SET done = 1 WHERE id = ?", (todo_id,))
+        return cur.rowcount > 0
+
+
+def delete_todo(todo_id):
+    with connect() as conn:
+        cur = conn.execute("DELETE FROM todos WHERE id = ?", (todo_id,))
+        return cur.rowcount > 0
+
+
+# ---------- Reminders ----------
+
+def add_reminder(message, remind_at):
+    """remind_at is a datetime object."""
+    with connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO reminders (message, remind_at) VALUES (?, ?)",
+            (message, remind_at.strftime(TIME_FORMAT)),
+        )
+        return cur.lastrowid
+
+
+def get_pending_reminders():
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM reminders WHERE done = 0 ORDER BY remind_at"
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_due_reminders():
+    """Reminders that are not done and whose time has arrived."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM reminders WHERE done = 0 AND remind_at <= ? ORDER BY remind_at",
+            (now().strftime(TIME_FORMAT),),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def mark_reminder_done(reminder_id):
+    with connect() as conn:
+        cur = conn.execute("UPDATE reminders SET done = 1 WHERE id = ?", (reminder_id,))
+        return cur.rowcount > 0
+
+
+def delete_reminder(reminder_id):
+    with connect() as conn:
+        cur = conn.execute("DELETE FROM reminders WHERE id = ?", (reminder_id,))
+        return cur.rowcount > 0
