@@ -4,7 +4,7 @@ from datetime import datetime
 
 from jarvis import database as db
 from jarvis.commands import command
-from jarvis.notes_skills import _find_number
+from jarvis.notes_skills import _count, _find_number
 from jarvis.speech import listen, speak
 from jarvis.timeparse import find_time
 
@@ -66,7 +66,7 @@ def show_reminders(text):
     for r in reminders[:10]:
         when = datetime.strptime(r["remind_at"], db.TIME_FORMAT)
         lines.append(f"Reminder {r['id']}: {r['message']}, {describe(when)}.")
-    speak(f"You have {len(reminders)} upcoming reminders. " + " ".join(lines))
+    speak(f"You have {_count(len(reminders), 'upcoming reminder')}. " + " ".join(lines))
 
 
 @command(*DELETE_REMINDER, priority=True)

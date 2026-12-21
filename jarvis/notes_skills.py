@@ -3,7 +3,7 @@ import re
 
 from jarvis import database as db
 from jarvis.commands import command
-from jarvis.speech import listen, speak
+from jarvis.speech import is_capturing, listen, speak
 
 MAX_READ = 10  # read at most this many items aloud
 
@@ -49,6 +49,20 @@ def _find_number(text):
     return None
 
 
+def _count(number, word):
+    """1 note, 2 notes."""
+    return f"{number} {word}" if number == 1 else f"{number} {word}s"
+
+
+def _ask(question, example):
+    """Ask by voice. In the web dashboard there is no microphone, so ask for one full message."""
+    if is_capturing():
+        speak(f"Please put it all in one message, for example: {example}")
+        return ""
+    speak(question)
+    return listen()
+
+
 def _read_aloud(intro, lines):
     spoken = " ".join(lines[:MAX_READ])
     if len(lines) > MAX_READ:
@@ -62,12 +76,11 @@ def _read_aloud(intro, lines):
 def add_note(text):
     note = _text_after(text, ADD_NOTE)
     if not note:
-        speak("What should I note down?")
-        note = listen()
+        note = _ask("What should I note down?", "add note buy milk")
     if note:
         note_id = db.add_note(note)
         speak(f"Saved note {note_id}: {note}")
-    else:
+    elif not is_capturing():
         speak("I didn't catch the note. Please try again.")
 
 
@@ -89,7 +102,7 @@ def show_notes(text):
         speak("You have no notes.")
         return
     lines = [f"Note {n['id']}: {n['text']}." for n in notes]
-    _read_aloud(f"You have {len(notes)} notes.", lines)
+    _read_aloud(f"You have {_count(len(notes), 'note')}.", lines)
 
 
 # ---------- To-dos ----------
@@ -98,12 +111,11 @@ def show_notes(text):
 def add_todo(text):
     task = _text_after(text, ADD_TODO)
     if not task:
-        speak("What is the task?")
-        task = listen()
+        task = _ask("What is the task?", "add todo finish report")
     if task:
         todo_id = db.add_todo(task)
         speak(f"Added task {todo_id}: {task}")
-    else:
+    elif not is_capturing():
         speak("I didn't catch the task. Please try again.")
 
 
@@ -136,4 +148,4 @@ def show_todos(text):
         speak("You have no pending tasks.")
         return
     lines = [f"Task {t['id']}: {t['task']}." for t in todos]
-    _read_aloud(f"You have {len(todos)} pending tasks.", lines)
+    _read_aloud(f"You have {_count(len(todos), 'pending task')}.", lines)

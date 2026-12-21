@@ -11,13 +11,12 @@ import subprocess
 import webbrowser
 from datetime import datetime
 
-import pyautogui
 import pytz
 
 from jarvis import database as db
 from jarvis import settings
 from jarvis.config import SCREENSHOT_DIR, TIMEZONE
-from jarvis.speech import MicrophoneError, listen, speak, stop_speaking
+from jarvis.speech import MicrophoneError, is_capturing, listen, speak, stop_speaking
 
 log = logging.getLogger(__name__)
 
@@ -27,9 +26,14 @@ PRIORITY_COMMANDS = []
 COMMANDS = []
 
 
-def command(*phrases, priority=False):
-    """Decorator that registers a function for the given trigger phrases."""
+def command(*phrases, priority=False, local_only=False):
+    """Decorator that registers a function for the given trigger phrases.
+
+    local_only=True marks skills that control this computer (open apps, screenshots...).
+    They only work in the desktop app, not in the web dashboard.
+    """
     def decorator(func):
+        func.local_only = local_only
         (PRIORITY_COMMANDS if priority else COMMANDS).append((phrases, func))
         return func
     return decorator
@@ -45,6 +49,9 @@ def run_command(text):
     for phrases, func in PRIORITY_COMMANDS + COMMANDS:
         if any(_matches(phrase, text) for phrase in phrases):
             log.info("Running skill: %s", func.__name__)
+            if func.local_only and is_capturing():
+                speak("That command only works in the desktop app.")
+                return True
             try:
                 func(text)
             except MicrophoneError:
@@ -80,7 +87,7 @@ APPS = {
 
 
 def _register_app(name, aliases, launch):
-    @command(*aliases)
+    @command(*aliases, local_only=True)
     def open_this_app(text):
         try:
             launch()
@@ -91,13 +98,14 @@ def _register_app(name, aliases, launch):
 
     open_this_app.__name__ = "open_" + name.lower().replace(" ", "_")
 
+
 for _name, (_aliases, _launch) in APPS.items():
     _register_app(_name, _aliases, _launch)
 
 
 # ---------- Web searches ----------
 
-@command("youtube")
+@command("youtube", local_only=True)
 def youtube(text):
     speak("What do you want to watch on YouTube?")
     query = listen()
@@ -109,7 +117,7 @@ def youtube(text):
         speak("Opening YouTube")
 
 
-@command("google")
+@command("google", local_only=True)
 def google(text):
     speak("What should I search on Google?")
     query = listen()
@@ -127,8 +135,10 @@ def google(text):
 
 # ---------- Utilities ----------
 
-@command("screenshot")
+@command("screenshot", local_only=True)
 def screenshot(text):
+    import pyautogui  # only needed here, so the web dashboard can run without it
+
     now = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     os.makedirs(SCREENSHOT_DIR, exist_ok=True)
     filepath = os.path.join(SCREENSHOT_DIR, f"screenshot_{now}.png")
@@ -153,12 +163,12 @@ def introduce(text):
     speak(f"I am {settings.get('assistant_name')}, your Python personal assistant.")
 
 
-@command("stop talking", "stop speaking", "be quiet", "shut up")
+@command("stop talking", "stop speaking", "be quiet", "shut up", local_only=True)
 def stop_talking(text):
     stop_speaking()
 
 
-@command("open chat", "chat window")
+@command("open chat", "chat window", local_only=True)
 def chat_window(text):
     speak("The chat window is already open.")
 

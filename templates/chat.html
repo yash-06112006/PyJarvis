@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Chat - {{ assistant_name }}{% endblock %}
+
+{% block content %}
+<div class="chat-card">
+  <div id="chat-log" class="chat-log" aria-live="polite">
+    <div class="bubble bot">
+      Hello, I am {{ assistant_name }}. Try "add note buy milk", "weather in Jaipur" or "tell me a joke".
+    </div>
+  </div>
+
+  <form id="chat-form" class="chat-form" autocomplete="off">
+    <input id="chat-input" class="form-control" type="text" maxlength="500"
+           placeholder="Type a message or a command..." autofocus>
+    <button class="btn btn-jarvis" type="submit">Send</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='chat.js') }}"></script>
+{% endblock %}

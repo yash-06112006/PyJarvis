@@ -3,6 +3,7 @@
 Answers are read aloud in short pieces, so speech starts quickly and can be
 stopped at any time with stop_speaking().
 """
+import contextlib   
 import ctypes
 import logging
 import os
@@ -37,6 +38,23 @@ _audio_lock = threading.Lock()                # only one voice at a time
 _executor = ThreadPoolExecutor(max_workers=1)  # makes the next piece while one is playing
 _stop_counter = 0                             # every stop_speaking() call increases it
 
+
+_capture = threading.local()  # used by the web dashboard to collect replies as text
+
+
+@contextlib.contextmanager
+def capture_replies():
+    """While active (in this thread), speak() collects text instead of speaking aloud."""
+    replies = []
+    _capture.replies = replies
+    try:
+        yield replies
+    finally:
+        _capture.replies = None
+
+
+def is_capturing():
+    return getattr(_capture, "replies", None) is not None
 
 def stop_speaking():
     """Stop the current speech and cancel everything waiting to be spoken."""
@@ -159,6 +177,10 @@ def _read_aloud(chunks, ticket):
 
 def speak(text):
     print(f"🤖 Jarvis: {text}")
+    collected = getattr(_capture, "replies", None)
+    if collected is not None:
+        collected.append(text)  # web dashboard: return the text instead of speaking it
+        return
     messages.put(text)
     if not settings.get("speak_replies"):
         return  # muted: the text still appears in the chat window
@@ -169,6 +191,8 @@ def speak(text):
 
 
 def listen():
+    if is_capturing():
+        raise MicrophoneError("The microphone is not available in the web dashboard")
     r = sr.Recognizer()
     try:
         with sr.Microphone() as source:
