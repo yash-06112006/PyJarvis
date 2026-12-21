@@ -20,6 +20,7 @@ form.addEventListener("submit", async (event) => {
   const message = input.value.trim();
   if (!message) return;
 
+  if (typeof Voice !== "undefined") Voice.stop();  // stop reading an older reply
   addBubble(message, "user");
   input.value = "";
   input.disabled = true;
@@ -33,7 +34,10 @@ form.addEventListener("submit", async (event) => {
     if (!response.ok) {
       addBubble(data.error || "Something went wrong.", "bot error");
     } else {
-      data.replies.forEach((reply) => addBubble(reply, "bot"));
+      data.replies.forEach((reply) => {
+        addBubble(reply, "bot");
+        if (typeof Voice !== "undefined") Voice.speak(reply);  // voice.js reads it if switched on
+      });
     }
   } catch (error) {
     thinking.remove();
@@ -42,4 +46,12 @@ form.addEventListener("submit", async (event) => {
     input.disabled = false;
     input.focus();
   }
+});
+
+// The idea buttons under the chat: a click fills the box and sends it.
+document.querySelectorAll(".chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    input.value = chip.dataset.text;
+    form.requestSubmit();
+  });
 });

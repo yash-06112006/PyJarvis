@@ -6,18 +6,45 @@
 <div class="chat-card">
   <div id="chat-log" class="chat-log" aria-live="polite">
     <div class="bubble bot">
-      Hello, I am {{ assistant_name }}. Try "add note buy milk", "weather in Jaipur" or "tell me a joke".
+      Hello, I am {{ assistant_name }}. Type or speak to me, or tap one of the ideas below.
     </div>
   </div>
 
+  <div class="chip-row">
+    <button type="button" class="chip" data-text="what is the weather">Weather</button>
+    <button type="button" class="chip" data-text="tell me the news">News</button>
+    <button type="button" class="chip" data-text="tell me a joke">Joke</button>
+    <button type="button" class="chip" data-text="show my tasks">My tasks</button>
+    <button type="button" class="chip" data-text="who are you">Who are you?</button>
+  </div>
+
   <form id="chat-form" class="chat-form" autocomplete="off">
+    <button id="mic-button" class="btn mic-button" type="button" aria-label="Speak a message"
+            aria-pressed="false" title="Speak a message">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="9" y="3" width="6" height="12" rx="3"></rect>
+        <path d="M5 11a7 7 0 0 0 14 0"></path>
+        <path d="M12 18v3"></path>
+      </svg>
+    </button>
     <input id="chat-input" class="form-control" type="text" maxlength="500"
            placeholder="Type a message or a command..." autofocus>
     <button class="btn btn-jarvis" type="submit">Send</button>
   </form>
+
+  <div class="voice-bar">
+    <div class="form-check form-switch mb-0">
+      <input class="form-check-input" type="checkbox" role="switch" id="read-aloud">
+      <label class="form-check-label" for="read-aloud">Read replies aloud</label>
+    </div>
+    <button id="stop-speaking" type="button" class="btn btn-sm btn-outline-info">Stop speaking</button>
+    <span id="voice-status" class="voice-status" role="status"></span>
+  </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='voice.js') }}"></script>
 <script src="{{ url_for('static', filename='chat.js') }}"></script>
 {% endblock %}

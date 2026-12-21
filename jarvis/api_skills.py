@@ -95,8 +95,7 @@ def _city_from(text):
     return " ".join(words) or settings.get("default_city")
 
 
-@command("weather", "temperature", priority=True)
-@api_skill
+
 def fetch_weather(city):
     """Look up the weather for a city. Returns a dict, or None if the city is not found."""
     places = _get_json(GEOCODING_URL, {"name": city, "count": 1, "language": "en", "format": "json"})
