@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Notes - {{ assistant_name }}{% endblock %}
+
+{% block content %}
+<h1 class="page-title">Notes</h1>
+
+<form method="post" class="add-form mb-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input class="form-control" type="text" name="text" maxlength="300" placeholder="Write a new note..." required>
+  <button class="btn btn-jarvis" type="submit">Add note</button>
+</form>
+
+{% for note in notes %}
+  <div class="item-card">
+    <div>
+      <div class="item-text">{{ note.text }}</div>
+      <div class="item-meta">#{{ note.id }} &middot; {{ note.created_at | friendly_time }}</div>
+    </div>
+    <form method="post" action="{{ url_for('delete_note', note_id=note.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+    </form>
+  </div>
+{% else %}
+  <p class="empty-state">No notes yet. Add one above, or say "add note buy milk" to Jarvis.</p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - {{ assistant_name }}{% endblock %}
+
+{% block content %}
+<h1 class="page-title">Settings</h1>
+
+<form method="post" class="panel settings-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label" for="assistant_name">Assistant name</label>
+      <input class="form-control" id="assistant_name" name="assistant_name" maxlength="40"
+             value="{{ s.assistant_name }}" required>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label" for="wake_word">Wake word (voice)</label>
+      <input class="form-control" id="wake_word" name="wake_word" maxlength="40"
+             value="{{ s.wake_word }}" required>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label" for="default_city">Default city (weather)</label>
+      <input class="form-control" id="default_city" name="default_city" maxlength="40"
+             value="{{ s.default_city }}" required>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label" for="voice_accent">Voice accent</label>
+      <select class="form-select" id="voice_accent" name="voice_accent">
+        {% for code, name in accents.items() %}
+          <option value="{{ code }}" {% if code == s.voice_accent %}selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label" for="history_limit">Messages the AI remembers (1 to 50)</label>
+      <input class="form-control" type="number" id="history_limit" name="history_limit" min="1" max="50"
+             value="{{ s.history_limit }}" required>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label" for="news_count">Headlines to show (1 to 10)</label>
+      <input class="form-control" type="number" id="news_count" name="news_count" min="1" max="10"
+             value="{{ s.news_count }}" required>
+    </div>
+    <div class="col-12">
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="speak_replies" name="speak_replies"
+               {% if s.speak_replies %}checked{% endif %}>
+        <label class="form-check-label" for="speak_replies">Speak replies aloud (desktop app)</label>
+      </div>
+      <div class="form-check form-switch mt-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="speak_slowly" name="speak_slowly"
+               {% if s.speak_slowly %}checked{% endif %}>
+        <label class="form-check-label" for="speak_slowly">Speak slowly</label>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn btn-jarvis mt-4" type="submit">Save settings</button>
+</form>
+
+<section class="panel mt-4">
+  <h2 class="panel-title">Chat memory</h2>
+  <p class="text-muted-jarvis">The AI remembers your recent conversation. You can wipe that memory at any time.</p>
+  <form method="post" action="{{ url_for('clear_memory') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-outline-danger" type="submit">Clear chat memory</button>
+  </form>
+</section>
+{% endblock %}

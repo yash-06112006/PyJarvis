@@ -149,3 +149,195 @@ body {
   .bubble { max-width: 92%; }
   .chat-card { height: calc(100vh - 130px); }
 }
+
+
+/* ---------- Page basics ---------- */
+.page-title {
+  font-family: "Orbitron", "Inter", sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-size: 1.7rem;
+  margin-bottom: 1.2rem;
+}
+
+.section-title {
+  font-size: 1.1rem;
+  color: var(--muted);
+  margin-bottom: 0.8rem;
+}
+
+.text-muted-jarvis,
+.empty-state {
+  color: var(--muted);
+}
+
+.empty-state {
+  padding: 1.5rem 0;
+}
+
+.jarvis-alert {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+
+.alert-success { border-color: #1f8a5f; }
+.alert-danger { border-color: var(--danger); }
+
+/* ---------- Panels and stat cards ---------- */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1.3rem;
+  box-shadow: 0 0 30px rgba(0, 180, 255, 0.06);
+}
+
+.panel-title {
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  margin-bottom: 1rem;
+}
+
+.stat-card {
+  display: block;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1.1rem 1.3rem;
+  text-decoration: none;
+  color: var(--text);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.stat-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 18px var(--accent-glow);
+  color: var(--text);
+}
+
+.stat-number {
+  display: block;
+  font-family: "Orbitron", "Inter", sans-serif;
+  font-size: 2.2rem;
+  color: var(--accent);
+  line-height: 1.1;
+}
+
+.stat-label { color: var(--muted); }
+
+.stat-extra {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Weather and news ---------- */
+.weather-place { font-weight: 600; color: var(--text); }
+
+.weather-temp {
+  font-family: "Orbitron", "Inter", sans-serif;
+  font-size: 2.8rem;
+  color: var(--accent);
+  line-height: 1.2;
+}
+
+.weather-sky {
+  text-transform: capitalize;
+  margin-bottom: 0.6rem;
+  color: var(--text);
+}
+
+.weather-line { font-size: 0.92rem; }
+
+.news-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.news-item {
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.news-item:last-child { border-bottom: 0; }
+
+.news-item a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.news-item a:hover { color: var(--accent); }
+
+.news-source {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* ---------- Lists: notes, tasks, reminders ---------- */
+.add-form {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.add-form .form-control { flex: 1 1 auto; }
+.add-form-wrap { flex-wrap: wrap; }
+.add-form-wrap .form-control.grow { flex: 1 1 260px; }
+.add-form-wrap .time-input { flex: 0 1 230px; }
+
+.item-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.85rem 1.1rem;
+  margin-bottom: 0.7rem;
+}
+
+.item-text { overflow-wrap: anywhere; }
+
+.item-meta {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 0.15rem;
+}
+
+.item-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.item-done .item-text {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.settings-form .form-label { color: var(--muted); font-size: 0.9rem; }
+
+.form-select {
+  background-color: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+.form-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 0.2rem var(--accent-glow);
+}
+
+.toast { background: var(--panel-2); border: 1px solid var(--accent); }
+.toast-header { background: var(--panel); color: var(--accent); border-bottom: 1px solid var(--line); }
+
+@media (max-width: 576px) {
+  .add-form { flex-direction: column; }
+  .item-card { flex-direction: column; align-items: flex-start; }
+  .item-actions { width: 100%; }
+}

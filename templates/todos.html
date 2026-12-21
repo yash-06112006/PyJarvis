@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}To-dos - {{ assistant_name }}{% endblock %}
+
+{% block content %}
+<h1 class="page-title">To-dos</h1>
+
+<form method="post" class="add-form mb-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input class="form-control" type="text" name="task" maxlength="200" placeholder="What needs to be done?" required>
+  <button class="btn btn-jarvis" type="submit">Add task</button>
+</form>
+
+{% for todo in pending %}
+  <div class="item-card">
+    <div>
+      <div class="item-text">{{ todo.task }}</div>
+      <div class="item-meta">#{{ todo.id }} &middot; added {{ todo.created_at | friendly_time }}</div>
+    </div>
+    <div class="item-actions">
+      <form method="post" action="{{ url_for('finish_todo', todo_id=todo.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-sm btn-outline-info" type="submit">Done</button>
+      </form>
+      <form method="post" action="{{ url_for('delete_todo', todo_id=todo.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+      </form>
+    </div>
+  </div>
+{% else %}
+  <p class="empty-state">Nothing to do right now. Add a task above, or say "add todo finish report" to Jarvis.</p>
+{% endfor %}
+
+{% if finished %}
+  <h2 class="section-title mt-5">Completed</h2>
+  {% for todo in finished %}
+    <div class="item-card item-done">
+      <div>
+        <div class="item-text">{{ todo.task }}</div>
+        <div class="item-meta">#{{ todo.id }}</div>
+      </div>
+      <form method="post" action="{{ url_for('delete_todo', todo_id=todo.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+      </form>
+    </div>
+  {% endfor %}
+{% endif %}
+{% endblock %}

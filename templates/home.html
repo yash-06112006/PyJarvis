@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Home - {{ assistant_name }}{% endblock %}
+
+{% block content %}
+<h1 class="page-title mb-1">{{ greeting }}</h1>
+<p class="text-muted-jarvis mb-4">{{ today }}</p>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-4">
+    <a class="stat-card" href="{{ url_for('notes_page') }}">
+      <span class="stat-number">{{ note_count }}</span>
+      <span class="stat-label">{{ 'Note' if note_count == 1 else 'Notes' }}</span>
+    </a>
+  </div>
+  <div class="col-12 col-md-4">
+    <a class="stat-card" href="{{ url_for('todos_page') }}">
+      <span class="stat-number">{{ task_count }}</span>
+      <span class="stat-label">Pending {{ 'task' if task_count == 1 else 'tasks' }}</span>
+    </a>
+  </div>
+  <div class="col-12 col-md-4">
+    <a class="stat-card" href="{{ url_for('reminders_page') }}">
+      <span class="stat-number">{{ reminder_count }}</span>
+      <span class="stat-label">Upcoming {{ 'reminder' if reminder_count == 1 else 'reminders' }}</span>
+      {% if next_reminder %}
+        <span class="stat-extra">Next: {{ next_reminder.message }}, {{ next_reminder.when }}</span>
+      {% endif %}
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-5">
+    <section class="panel h-100">
+      <h2 class="panel-title">Weather</h2>
+      <div id="weather-body" class="text-muted-jarvis">Loading the weather...</div>
+    </section>
+  </div>
+  <div class="col-12 col-lg-7">
+    <section class="panel h-100">
+      <h2 class="panel-title">Top headlines</h2>
+      <div id="news-body" class="text-muted-jarvis">Loading the news...</div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='home.js') }}"></script>
+{% endblock %}

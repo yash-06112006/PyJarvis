@@ -26,11 +26,7 @@ form.addEventListener("submit", async (event) => {
   const thinking = addBubble("Thinking...", "bot thinking");
 
   try {
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: message }),
-    });
+    const response = await postJson("/api/chat", { message: message });  // postJson is in app.js
     const data = await response.json();
     thinking.remove();
 

@@ -97,12 +97,11 @@ def _city_from(text):
 
 @command("weather", "temperature", priority=True)
 @api_skill
-def weather(text):
-    city = _city_from(text)
+def fetch_weather(city):
+    """Look up the weather for a city. Returns a dict, or None if the city is not found."""
     places = _get_json(GEOCODING_URL, {"name": city, "count": 1, "language": "en", "format": "json"})
     if not places.get("results"):
-        speak(f"I couldn't find a place called {city}.")
-        return
+        return None
     place = places["results"][0]
 
     data = _get_json(FORECAST_URL, {
@@ -115,39 +114,76 @@ def weather(text):
     })
     now = data["current"]
     today = data["daily"]
-    sky = WEATHER_WORDS.get(now["weather_code"], "unclear skies")
-    where = place["name"] + (f", {place['country']}" if place.get("country") else "")
-
-    message = (
-        f"Right now in {where} it is {round(now['temperature_2m'])} degrees Celsius, {sky}. "
-        f"It feels like {round(now['apparent_temperature'])}, humidity is {round(now['relative_humidity_2m'])} percent, "
-        f"and the wind is {round(now['wind_speed_10m'])} kilometres per hour. "
-        f"Today's high is {round(today['temperature_2m_max'][0])} and the low is {round(today['temperature_2m_min'][0])}."
-    )
     chance = today.get("precipitation_probability_max", [None])[0]
-    if chance is not None:
-        message += f" Chance of rain is {round(chance)} percent."
+    return {
+        "place": place["name"],
+        "country": place.get("country", ""),
+        "temperature": round(now["temperature_2m"]),
+        "feels_like": round(now["apparent_temperature"]),
+        "humidity": round(now["relative_humidity_2m"]),
+        "wind": round(now["wind_speed_10m"]),
+        "sky": WEATHER_WORDS.get(now["weather_code"], "unclear skies"),
+        "high": round(today["temperature_2m_max"][0]),
+        "low": round(today["temperature_2m_min"][0]),
+        "rain_chance": None if chance is None else round(chance),
+    }
+
+
+@command("weather", "temperature", priority=True)
+@api_skill
+def weather(text):
+    city = _city_from(text)
+    info = fetch_weather(city)
+    if info is None:
+        speak(f"I couldn't find a place called {city}.")
+        return
+    where = info["place"] + (f", {info['country']}" if info["country"] else "")
+    message = (
+        f"Right now in {where} it is {info['temperature']} degrees Celsius, {info['sky']}. "
+        f"It feels like {info['feels_like']}, humidity is {info['humidity']} percent, "
+        f"and the wind is {info['wind']} kilometres per hour. "
+        f"Today's high is {info['high']} and the low is {info['low']}."
+    )
+    if info["rain_chance"] is not None:
+        message += f" Chance of rain is {info['rain_chance']} percent."
     speak(message)
 
 
 # ---------- News ----------
 
-@command("news", "headlines", priority=True)
-@api_skill
-def news(text):
+def fetch_headlines(count):
+    """Top headlines as a list of {"title", "source", "link"} dicts."""
     response = _get(NEWS_URL)
     try:
         items = ET.fromstring(response.content).findall("./channel/item")
     except ET.ParseError:
         raise ApiError("I got an answer I couldn't read.") from None
-    titles = [item.findtext("title", "").rsplit(" - ", 1)[0].strip() for item in items[:settings.get("news_count")]]
-    titles = [title for title in titles if title]
-    if not titles:
+    headlines = []
+    for item in items:
+        title, _, source = item.findtext("title", "").rpartition(" - ")
+        if not title:  # no " - source" part
+            title, source = source, ""
+        link = item.findtext("link", "")
+        if title.strip():
+            headlines.append({
+                "title": title.strip(),
+                "source": source.strip(),
+                "link": link if link.startswith("https://") else "",
+            })
+        if len(headlines) == count:
+            break
+    return headlines
+
+
+@command("news", "headlines", priority=True)
+@api_skill
+def news(text):
+    headlines = fetch_headlines(settings.get("news_count"))
+    if not headlines:
         speak("I couldn't find any headlines right now.")
         return
-    lines = [f"{number}. {title}." for number, title in enumerate(titles, start=1)]
+    lines = [f"{number}. {item['title']}." for number, item in enumerate(headlines, start=1)]
     speak("Here are the top headlines. " + " ".join(lines))
-
 
 # ---------- Jokes ----------
 

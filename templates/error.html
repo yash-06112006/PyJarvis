@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} - {{ assistant_name }}{% endblock %}
+
+{% block content %}
+<div class="text-center py-5">
+  <h1 class="page-title">{{ title }}</h1>
+  <p class="text-muted-jarvis mb-4">{{ message }}</p>
+  <a class="btn btn-jarvis" href="{{ url_for('home_page') }}">Back to home</a>
+</div>
+{% endblock %}

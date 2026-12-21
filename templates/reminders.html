@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Reminders - {{ assistant_name }}{% endblock %}
+
+{% block content %}
+<h1 class="page-title">Reminders</h1>
+
+<form method="post" class="add-form add-form-wrap mb-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input class="form-control grow" type="text" name="message" maxlength="200" placeholder="Remind me to..." required>
+  <input class="form-control time-input" type="datetime-local" name="remind_at" min="{{ earliest }}" required>
+  <button class="btn btn-jarvis" type="submit">Add reminder</button>
+</form>
+
+{% for reminder in reminders %}
+  <div class="item-card">
+    <div>
+      <div class="item-text">{{ reminder.message }}</div>
+      <div class="item-meta">
+        #{{ reminder.id }} &middot; {{ reminder.when }}
+        <span class="badge {{ 'text-bg-danger' if reminder.overdue else 'text-bg-info' }} ms-2">{{ reminder.status }}</span>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('delete_reminder', reminder_id=reminder.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+    </form>
+  </div>
+{% else %}
+  <p class="empty-state">No upcoming reminders. Add one above, or say "remind me in 10 minutes to drink water".</p>
+{% endfor %}
+
+<p class="item-meta mt-4">
+  A reminder pops up on this page when it is due, as long as the page is open.
+  The desktop assistant speaks it aloud when it is running.
+</p>
+{% endblock %}
