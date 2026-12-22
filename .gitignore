@@ -9,3 +9,5 @@ Screenshots/
 *.db
 settings.json
 logs/
+.pytest_cache/
+.coverage
