@@ -4,8 +4,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from jarvis import commands
 from jarvis import database as db
 from jarvis import settings
+from jarvis.speech import capture_replies
 
 
 @pytest.fixture(autouse=True)
@@ -35,3 +37,24 @@ def clock(monkeypatch):
     fake = Clock()
     monkeypatch.setattr(db, "now", fake)
     return fake
+
+
+@pytest.fixture
+def ask():
+    """Send text to the command engine like the website does, and return (matched, replies).
+
+    Replies are collected as text, so nothing is spoken and no microphone is used."""
+    def _ask(text):
+        with capture_replies() as replies:
+            matched = commands.run_command(text)
+        return matched, list(replies)
+    return _ask
+
+
+@pytest.fixture
+def temporary_commands():
+    """Lets a test register extra commands and removes them again afterwards."""
+    priority, normal = list(commands.PRIORITY_COMMANDS), list(commands.COMMANDS)
+    yield
+    commands.PRIORITY_COMMANDS[:] = priority
+    commands.COMMANDS[:] = normal
