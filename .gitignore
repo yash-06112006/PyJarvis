@@ -4,7 +4,7 @@ __pycache__/
 *.pyc
 *.mp3
 !startup.mp3
-Screenshots/
+/Screenshots/
 .vscode/
 *.db
 settings.json
