@@ -45,7 +45,8 @@ def time_until(when, now):
     hours, minutes = divmod(minutes, 60)
     if hours < 24:
         return f"in {hours} h {minutes} min"
-    return f"in {hours // 24} days"
+    days = hours // 24
+    return f"in {days} day" if days == 1 else f"in {days} days"
 
 
 def parse_when(text):
@@ -173,7 +174,8 @@ def create_app():
 
     @app.post("/todos/<int:todo_id>/done")
     def finish_todo(todo_id):
-        flash("Task marked as done." if db.complete_todo(todo_id) else "I couldn't find that task.", "success")
+        finished = db.complete_todo(todo_id)
+        flash("Task marked as done." if finished else "I couldn't find that task.", "success" if finished else "danger")
         return redirect(url_for("todos_page"))
 
     @app.post("/todos/<int:todo_id>/delete")
@@ -256,8 +258,9 @@ def create_app():
 
     @app.post("/api/chat")
     def api_chat():
-        data = request.get_json(silent=True) or {}
-        message = str(data.get("message", "")).strip()
+        data = request.get_json(silent=True)
+        message = data.get("message") if isinstance(data, dict) else None
+        message = message.strip() if isinstance(message, str) else ""
         if not message:
             return jsonify(error="Please type a message."), 400
         if len(message) > MAX_MESSAGE_LENGTH:

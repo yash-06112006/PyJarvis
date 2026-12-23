@@ -1,0 +1,12 @@
+# What the automatic test run on GitHub needs.
+# It leaves out pyaudio and pyautogui, which need a microphone and a screen.
+SpeechRecognition
+gTTS
+playsound==1.2.2
+groq
+python-dotenv
+Flask
+pytz
+requests
+pytest
+pytest-cov

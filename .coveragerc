@@ -1,0 +1,10 @@
+[run]
+source = jarvis
+omit =
+    jarvis/gui.py
+
+[report]
+show_missing = True
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:

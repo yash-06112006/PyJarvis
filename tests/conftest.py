@@ -4,10 +4,11 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from jarvis import commands
+from jarvis import api_skills, commands
 from jarvis import database as db
 from jarvis import settings
 from jarvis.speech import capture_replies
+from tests.fakes import FakeWeb
 
 
 @pytest.fixture(autouse=True)
@@ -58,3 +59,11 @@ def temporary_commands():
     yield
     commands.PRIORITY_COMMANDS[:] = priority
     commands.COMMANDS[:] = normal
+
+
+@pytest.fixture
+def web(monkeypatch):
+    """Replaces the internet: tests fill web.routes and read web.calls."""
+    fake = FakeWeb()
+    monkeypatch.setattr(api_skills.requests, "get", fake.get)
+    return fake
