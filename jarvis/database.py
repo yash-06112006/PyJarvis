@@ -3,6 +3,7 @@
 Every function opens its own short connection, so it is safe to call from
 the voice thread, the reminder thread and later from the Flask website.
 """
+import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
@@ -11,7 +12,10 @@ import pytz
 
 from jarvis.config import BASE_DIR, TIMEZONE
 
-DB_PATH = BASE_DIR / "pyjarvis.db"
+# Set the PYJARVIS_DB environment variable to use a different database file,
+# for example a demo database for screenshots, so your real notes stay private.
+_custom_db = os.environ.get("PYJARVIS_DB")
+DB_PATH = (BASE_DIR / _custom_db) if _custom_db else (BASE_DIR / "pyjarvis.db")  # an absolute path stays as it is
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
