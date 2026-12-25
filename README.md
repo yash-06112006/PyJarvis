@@ -4,6 +4,8 @@
 ![Python](https://img.shields.io/badge/python-3.11-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+**Live demo:** https://pyjarvis.onrender.com (free hosting, so the first visit can take about a minute to wake up)
+
 A Python personal assistant that you can talk to or type to. It keeps notes, to-dos and reminders,
 checks the weather and the news, answers questions with an AI, and opens apps on your computer.
 It comes as a **desktop app** (voice and chat window) and a **web dashboard**, both using the same
@@ -80,6 +82,8 @@ flowchart LR
 PyJarvis/
 ├── main.py                 desktop app: voice loop and chat window
 ├── app.py                  web dashboard
+├── render.yaml             deployment recipe for Render
+├── requirements-web.txt    libraries for the online demo
 ├── jarvis/
 │   ├── commands.py         command engine and the skill decorator
 │   ├── notes_skills.py     notes and to-dos
@@ -89,6 +93,8 @@ PyJarvis/
 │   ├── ai.py               AI chat with conversation memory
 │   ├── speech.py           text to speech (stoppable) and speech to text
 │   ├── database.py         SQLite: notes, to-dos, reminders, chat history
+│   ├── demo.py             sample data and one private database per visitor
+│   ├── ratelimit.py        limits for the online demo
 │   ├── settings.py         settings.json with validation
 │   ├── timeparse.py        understands "in 10 minutes" and "at 5 pm"
 │   ├── reminders.py        background thread that announces due reminders
@@ -101,6 +107,20 @@ PyJarvis/
 ├── docs/                   screenshots and the manual test checklist
 └── scripts/                helper scripts (demo data)
 ```
+## Online demo
+
+The web dashboard is hosted on Render's free plan: **https://pyjarvis.onrender.com**
+
+It is built to be safe for strangers to use:
+
+- Every visitor gets a **private database** with sample data. Nobody can see anyone else's notes or AI conversation, and the data is deleted after a few hours.
+- **Settings are locked**, and computer-control commands (opening apps, screenshots) are switched off.
+- **Limits** protect the free services behind it: 20 chat messages per 10 minutes for each visitor, limits per internet address, and a daily cap on AI answers for everybody.
+- The site is served over **HTTPS** with secure cookies, and every form is protected by a security token.
+
+The free plan puts the site to sleep after 15 minutes without visitors, so the first page can take about a minute to load. Voice mode and opening apps only work in the desktop app.
+
+To deploy your own copy, create a free Render account, choose **New > Blueprint**, select your copy of this repository, and enter a Groq API key when asked. The `render.yaml` file describes everything else.
 
 ## Run it yourself
 
@@ -149,7 +169,7 @@ python -m pytest
 python -m pytest --cov=jarvis
 ```
 
-- **476 automated tests** run in a few seconds and cover **99%** of the code in `jarvis/`
+- **559 automated tests** run in a few seconds and cover **99%** of the code in `jarvis/`
   (the chat window `gui.py` needs a real screen, so it is covered by the
   [manual checklist](docs/manual-test-checklist.md) instead).
 - Tests never touch your real notes or settings: each test gets its own temporary database, a fake
