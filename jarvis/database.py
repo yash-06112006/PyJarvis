@@ -3,10 +3,12 @@
 Every function opens its own short connection, so it is safe to call from
 the voice thread, the reminder thread and later from the Flask website.
 """
+import contextvars
 import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
+from pathlib import Path
 
 import pytz
 
@@ -18,6 +20,29 @@ _custom_db = os.environ.get("PYJARVIS_DB")
 DB_PATH = (BASE_DIR / _custom_db) if _custom_db else (BASE_DIR / "pyjarvis.db")  # an absolute path stays as it is
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
+# The website demo gives every visitor a database of their own. While a request is handled,
+# this holds that visitor's file; when it is empty, DB_PATH is used.
+_db_override = contextvars.ContextVar("pyjarvis_db_path", default=None)
+
+
+def set_database(path):
+    """Use another database file in the current request or thread. Returns a token for reset_database."""
+    return _db_override.set(Path(path))
+
+
+def reset_database(token):
+    _db_override.reset(token)
+
+
+@contextmanager
+def use_database(path):
+    """with use_database(path): ...  runs everything inside the block against another database file."""
+    token = set_database(path)
+    try:
+        yield
+    finally:
+        reset_database(token)
+
 
 def now():
     """Current time in the configured timezone, as a plain datetime."""
@@ -26,7 +51,7 @@ def now():
 
 @contextmanager
 def connect():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(_db_override.get() or DB_PATH)
     conn.row_factory = sqlite3.Row
     try:
         yield conn

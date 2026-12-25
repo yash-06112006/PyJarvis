@@ -427,3 +427,22 @@ body {
 @media (max-width: 576px) {
   .chat-card { height: calc(100vh - 110px); }
 }
+/* ---------- Online demo banner and footer ---------- */
+.demo-banner {
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 0.45rem 1rem;
+  text-align: center;
+}
+
+.site-footer {
+  color: var(--muted);
+  font-size: 0.8rem;
+  padding: 1.5rem 1rem 2rem;
+  text-align: center;
+}
+
+.site-footer a { color: var(--muted); }
+.site-footer a:hover { color: var(--accent); }

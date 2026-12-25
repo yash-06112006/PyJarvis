@@ -1,7 +1,7 @@
 """Skills for changing and showing settings."""
 import re
 
-from jarvis import settings
+from jarvis import demo, settings
 from jarvis.commands import command
 from jarvis.speech import speak
 
@@ -16,8 +16,18 @@ ACCENT_NAMES = {
 }
 
 
+def _locked_in_demo():
+    """In the online demo the settings are shared by everybody, so nobody may change them."""
+    if demo.is_active():
+        speak("Settings can't be changed in the online demo.")
+        return True
+    return False
+
+
 @command(*SET_CITY, priority=True)
 def set_city(text):
+    if _locked_in_demo():
+        return
     city = ""
     for phrase in SET_CITY:
         match = re.search(rf"\b{re.escape(phrase)}\b\s*(.*)", text, re.IGNORECASE)
@@ -35,12 +45,16 @@ def set_city(text):
 
 @command(*UNMUTE, priority=True)
 def unmute(text):
+    if _locked_in_demo():
+        return
     settings.set_value("speak_replies", True)
     speak("I can speak again.")
 
 
 @command(*MUTE, priority=True)
 def mute(text):
+    if _locked_in_demo():
+        return
     speak("Okay, I will stay quiet. Say or type unmute to hear me again.")
     settings.set_value("speak_replies", False)
 

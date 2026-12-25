@@ -1,0 +1,10 @@
+# What the online demo (Render) needs. No microphone or screen libraries.
+gunicorn
+Flask
+requests
+groq
+python-dotenv
+pytz
+SpeechRecognition
+gTTS
+playsound==1.2.2

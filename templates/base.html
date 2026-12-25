@@ -45,6 +45,13 @@
     </div>
   </nav>
 
+  {% if demo_mode %}
+  <div class="demo-banner">
+    Online demo: your notes, tasks and reminders are private to this browser and are deleted after a few hours.
+    Voice mode and computer control work in the desktop app.
+  </div>
+  {% endif %}
+
   <main class="container py-4">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}
@@ -57,6 +64,10 @@
 
     {% block content %}{% endblock %}
   </main>
+
+  <footer class="site-footer">
+    Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>
+  </footer>
 
   <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-area"></div>
 

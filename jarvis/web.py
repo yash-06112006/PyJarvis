@@ -3,14 +3,18 @@ import logging
 import secrets
 from datetime import datetime
 
-from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
+from werkzeug.middleware.proxy_fix import ProxyFix
 
+from jarvis import config
 from jarvis import database as db
+from jarvis import demo as demo_tools
 from jarvis import settings
 from jarvis.ai import chat_with_groq
 from jarvis.api_skills import ApiError, fetch_headlines, fetch_weather
 from jarvis.commands import run_command
 from jarvis.config import BASE_DIR, env_vars
+from jarvis.ratelimit import DailyCap, RateLimiter
 from jarvis.reminder_skills import describe
 from jarvis.settings_skills import ACCENT_NAMES
 from jarvis.speech import capture_replies
@@ -21,6 +25,7 @@ MAX_MESSAGE_LENGTH = 500
 MAX_NOTE_LENGTH = 300
 MAX_TASK_LENGTH = 200
 MAX_NAME_LENGTH = 40
+MAX_REQUEST_BYTES = 32 * 1024   # every form and chat message is tiny, so anything bigger is refused
 NUMBER_LIMITS = {"history_limit": (1, 50), "news_count": (1, 10)}
 
 
@@ -67,7 +72,11 @@ def greeting():
     return "Good evening"
 
 
-def create_app():
+def create_app(demo_mode=None, data_dir=None):
+    """Builds the website. In demo mode (the public online version) every visitor gets a private
+    database with sample data, the settings are locked, and limits protect the site and the AI key."""
+    demo = config.DEMO_MODE if demo_mode is None else demo_mode
+
     app = Flask(
         __name__,
         template_folder=str(BASE_DIR / "templates"),
@@ -75,6 +84,23 @@ def create_app():
     )
     app.secret_key = env_vars.get("FlaskSecretKey") or secrets.token_hex(16)
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_SECURE"] = config.SECURE_COOKIES
+    app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
+
+    if demo:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)    # behind Render, the visitor's address is in X-Forwarded-For
+        store = demo_tools.VisitorStore(data_dir)
+        new_visitor_limit = RateLimiter(10, 600)           # new visitors per address
+        chat_limit = RateLimiter(20, 600)                  # chat messages per visitor
+        address_chat_limit = RateLimiter(60, 600)          # chat messages per address
+        api_limit = RateLimiter(60, 600)                   # weather and news lookups per visitor
+        ai_cap = DailyCap(config.AI_DAILY_LIMIT)           # AI answers per day, all visitors together
+
+    def refuse(message):
+        """Answer 'too many requests' in the right form for a page or for a script."""
+        if request.path.startswith("/api/"):
+            return jsonify(error=message), 429
+        abort(429, message)
 
     # ---------- Safety: every POST must carry the secret token of this browser session ----------
 
@@ -85,6 +111,40 @@ def create_app():
 
     app.jinja_env.globals["csrf_token"] = csrf_token
     app.jinja_env.filters["friendly_time"] = friendly_time
+
+    @app.before_request
+    def prepare_visitor():
+        """Demo mode: give this visitor their own private database for the length of the request."""
+        if not demo or request.endpoint in (None, "static", "health"):
+            return None
+        visitor = session.get("visitor")
+        if not store.is_valid_id(visitor):
+            if not new_visitor_limit.allow(request.remote_addr or "unknown"):
+                return refuse("Too many new visitors from your network. Please try again in a few minutes.")
+            visitor = store.new_id()
+            session["visitor"] = visitor
+        g.visitor = visitor
+        g.db_token = db.set_database(store.ensure(visitor))
+        g.demo_token = demo_tools.activate()
+        return None
+
+    @app.teardown_request
+    def release_visitor(error=None):
+        token = g.pop("db_token", None)
+        if token is not None:
+            db.reset_database(token)
+        token = g.pop("demo_token", None)
+        if token is not None:
+            demo_tools.deactivate(token)
+
+    @app.after_request
+    def add_safety_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        if request.endpoint != "static":
+            response.headers.setdefault("Cache-Control", "no-store")   # pages show private data
+        return response
 
     @app.before_request
     def check_csrf_token():
@@ -98,8 +158,8 @@ def create_app():
         return None
 
     @app.context_processor
-    def inject_assistant_name():
-        return {"assistant_name": settings.get("assistant_name")}
+    def inject_template_values():
+        return {"assistant_name": settings.get("assistant_name"), "demo_mode": demo}
 
     @app.errorhandler(400)
     def bad_request(error):
@@ -108,6 +168,20 @@ def create_app():
     @app.errorhandler(404)
     def not_found(error):
         return render_template("error.html", title="Page not found", message="That page does not exist."), 404
+
+    @app.errorhandler(413)
+    def too_large(error):
+        if request.path.startswith("/api/"):
+            return jsonify(error="That request is too large."), 413
+        return render_template("error.html", title="Too large", message="That request is too large."), 413
+
+    @app.errorhandler(429)
+    def too_many_requests(error):
+        return render_template("error.html", title="Please slow down", message=error.description), 429
+
+    @app.get("/healthz")
+    def health():
+        return "ok"
 
     # ---------- Pages ----------
 
@@ -212,7 +286,9 @@ def create_app():
                 "status": time_until(when, now),
                 "overdue": when <= now,
             })
-        return render_template("reminders.html", reminders=items, earliest=f"{now:%Y-%m-%dT%H:%M}")
+        return render_template(
+            "reminders.html", reminders=items, earliest=f"{now:%Y-%m-%dT%H:%M}", timezone=config.TIMEZONE
+        )
 
     @app.post("/reminders/<int:reminder_id>/delete")
     def delete_reminder(reminder_id):
@@ -223,6 +299,9 @@ def create_app():
     @app.route("/settings", methods=["GET", "POST"])
     def settings_page():
         if request.method == "POST":
+            if demo:
+                flash("Settings are locked in the online demo.", "danger")
+                return redirect(url_for("settings_page"))
             problems = []
             for key, label in (("assistant_name", "Assistant name"), ("wake_word", "Wake word"),
                                ("default_city", "Default city")):
@@ -246,7 +325,7 @@ def create_app():
             else:
                 flash("Settings saved.", "success")
             return redirect(url_for("settings_page"))
-        return render_template("settings.html", s=settings.all_settings(), accents=ACCENT_NAMES)
+        return render_template("settings.html", s=settings.all_settings(), accents=ACCENT_NAMES, locked=demo)
 
     @app.post("/settings/clear-memory")
     def clear_memory():
@@ -265,11 +344,19 @@ def create_app():
             return jsonify(error="Please type a message."), 400
         if len(message) > MAX_MESSAGE_LENGTH:
             return jsonify(error=f"Please keep messages under {MAX_MESSAGE_LENGTH} characters."), 400
+        if demo and not (chat_limit.allow(g.visitor) and address_chat_limit.allow(request.remote_addr or "unknown")):
+            return refuse("You are sending messages too quickly. Please wait a few minutes.")
 
         with capture_replies() as replies:
             try:
                 if not run_command(message):
-                    replies.append(chat_with_groq(message))
+                    if demo and not ai_cap.take():
+                        replies.append(
+                            "The demo's AI has reached its limit for today. Please try again tomorrow, "
+                            "or run PyJarvis on your own computer."
+                        )
+                    else:
+                        replies.append(chat_with_groq(message))
             except Exception:
                 log.exception("Error while handling a web message")
                 replies.append("Sorry, something went wrong. The details are in the log file.")
@@ -277,6 +364,8 @@ def create_app():
 
     @app.get("/api/weather")
     def api_weather():
+        if demo and not api_limit.allow(g.visitor):
+            return refuse("Too many lookups. Please wait a few minutes.")
         city = request.args.get("city", "").strip()[:MAX_NAME_LENGTH] or settings.get("default_city")
         try:
             info = fetch_weather(city)
@@ -288,6 +377,8 @@ def create_app():
 
     @app.get("/api/news")
     def api_news():
+        if demo and not api_limit.allow(g.visitor):
+            return refuse("Too many lookups. Please wait a few minutes.")
         try:
             return jsonify(headlines=fetch_headlines(settings.get("news_count")))
         except ApiError as error:

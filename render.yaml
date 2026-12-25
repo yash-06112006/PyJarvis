@@ -1,0 +1,26 @@
+# Render Blueprint: describes the online demo, so it can be created with a few clicks.
+services:
+  - type: web
+    name: pyjarvis
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-web.txt
+    startCommand: gunicorn app:app --workers 1 --threads 4 --timeout 60 --access-logfile -
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION          # the voice libraries need Python 3.11, not the newest version
+        value: 3.11.9
+      - key: PYJARVIS_DEMO           # every visitor gets a private database, settings are locked
+        value: "1"
+      - key: PYJARVIS_SECURE_COOKIES # the site is served over https
+        value: "1"
+      - key: PYJARVIS_AI_DAILY_LIMIT # AI answers per day for all visitors together
+        value: "150"
+      - key: DefaultCity
+        value: Delhi
+      - key: GroqModel
+        value: openai/gpt-oss-20b
+      - key: FlaskSecretKey          # Render makes up a long random value
+        generateValue: true
+      - key: GroqAPIKey              # you type this in the Render dashboard; it is never stored in Git
+        sync: false
